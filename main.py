@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Write the "My phone at 1%" entry line to /output/entry.txt.
 
-The line is fixed. The gate wants UTF-8 English text of 1 to 140 characters,
-not only whitespace, so the writer checks those limits before it touches disk.
-Running this file directly writes the line to the gate's output path.
+ENTRY_TEXT is fixed. Before writing, check_contract rejects empty or oversized
+text and any text that is not exactly one line. Running this file directly
+writes the line to the gate's output path.
 """
 
 from pathlib import Path
@@ -20,21 +20,26 @@ OUTPUT_PATH = Path("/output/entry.txt")
 
 
 def check_contract(text: str) -> None:
-    """Raise ValueError if text would fail the gate's basic text checks."""
-    if not text.strip():
-        raise ValueError("entry text must not be only whitespace")
-    if not MIN_CHARS <= len(text) <= MAX_CHARS:
+    """Raise ValueError unless text satisfies the gate's text contract."""
+    if not text or not text.strip():
+        raise ValueError("entry text must not be empty or only whitespace")
+
+    length = len(text)
+    if not MIN_CHARS <= length <= MAX_CHARS:
         raise ValueError(
-            f"entry text must be {MIN_CHARS}-{MAX_CHARS} characters; got {len(text)}"
+            f"entry text must be {MIN_CHARS}-{MAX_CHARS} characters; got {length}"
         )
-    if "\n" in text or "\r" in text:
-        raise ValueError("entry text must be a single line")
+
+    line_count = len(text.splitlines())
+    if line_count != 1 or text.endswith(("\n", "\r")):
+        raise ValueError("entry text must be exactly 1 line with no trailing newline")
 
 
 def write_entry(output_path: Path = OUTPUT_PATH) -> Path:
-    """Write ENTRY_TEXT to output_path as UTF-8, with no trailing newline."""
+    """Validate ENTRY_TEXT, then write it as UTF-8 with no trailing newline."""
     check_contract(ENTRY_TEXT)
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    # write_text writes the string as given; it never appends a newline.
     output_path.write_text(ENTRY_TEXT, encoding="utf-8")
     return output_path
 
